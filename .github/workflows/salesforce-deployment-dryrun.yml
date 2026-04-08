@@ -40,7 +40,8 @@ jobs:
           sf project deploy start \
             --target-org validation-org \
             --dry-run \
-            --wait 30
+            --wait 30 \
+            --source-dir force-app
 
       # Step 5: Report results
       # Informs the team whether the validation passed or failed
