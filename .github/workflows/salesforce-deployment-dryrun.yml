@@ -1,0 +1,56 @@
+name: Salesforce Deployment Dry-Run
+
+# Trigger: Run this workflow whenever a Pull Request is opened or updated against main
+on:
+  pull_request:
+    branches: [main]
+
+jobs:
+  # Job: Test Salesforce Deployment Changes
+  validate-deployment:
+    runs-on: ubuntu-latest
+
+    steps:
+      # Step 1: Prepare the code
+      # Downloads the code changes from this pull request
+      - name: Checkout code
+        uses: actions/checkout@v6
+
+      # Step 2: Install Salesforce CLI
+      # Installs the tools needed to communicate with Salesforce
+      - name: Install Salesforce CLI
+        run: |
+          npm install --global @salesforce/cli
+
+      # Step 3: Authenticate to Salesforce
+      # Logs into Salesforce using stored credentials
+      # NOTE: Set up SFDX_AUTH_URL secret in GitHub repository settings
+      # This secret contains the Salesforce authentication URL
+      - name: Authenticate to Salesforce
+        run: |
+          echo ${{ secrets.SFDX_AUTH_URL }} > auth.sfdx
+          sf org login sfdx-url --sfdx-url-file auth.sfdx --alias validation-org
+          rm -f auth.sfdx
+
+      # Step 4: Test the deployment changes (without actually deploying)
+      # This checks if the changes would deploy successfully without making any actual changes to Salesforce
+      # The dry-run mode allows us to validate the deployment without affecting the production system
+      - name: Run Salesforce deployment validation
+        run: |
+          sf project deploy start \
+            --target-org validation-org \
+            --dry-run \
+            --wait 30
+
+      # Step 5: Report results
+      # Informs the team whether the validation passed or failed
+      - name: Deployment validation complete
+        if: success()
+        run: |
+          echo "✅ Deployment validation passed - changes are ready to merge!"
+
+      - name: Report validation failure
+        if: failure()
+        run: |
+          echo "❌ Deployment validation failed - please review the errors above"
+          exit 1
